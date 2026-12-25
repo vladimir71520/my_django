@@ -1,5 +1,8 @@
-from django.db import models
+from decimal import Decimal
+
+from django.conf import settings
 from django.core.validators import MinValueValidator
+from django.db import models
 from django.utils import timezone
 
 class Category(models.Model):
@@ -56,3 +59,55 @@ class Product(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+class Cart(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="cart",
+        verbose_name="Пользователь",
+    )
+    created_at = models.DateTimeField("Создано", default=timezone.now)
+    updated_at = models.DateTimeField("Обновлено", auto_now=True)
+
+    class Meta:
+        verbose_name = "Корзина"
+        verbose_name_plural = "Корзины"
+        ordering = ("-updated_at",)
+
+    def __str__(self) -> str:
+        return f"Корзина пользователя {self.user}"
+
+    @property
+    def total_price(self):
+        return sum((item.total_price for item in self.items.all()), Decimal("0"))
+
+
+class CartItem(models.Model):
+    cart = models.ForeignKey(
+        Cart,
+        on_delete=models.CASCADE,
+        related_name="items",
+        verbose_name="Корзина"
+    )
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name="cart_items",
+        verbose_name="Товар"
+    )
+    quantity = models.PositiveIntegerField("Количество", default=1, validators=[MinValueValidator(1)])
+
+    class Meta:
+        verbose_name = "Элемент корзины"
+        verbose_name_plural = "Элементы корзины"
+        unique_together = ("cart", "product")
+        ordering = ("product__name",)
+
+    def __str__(self) -> str:
+        return f"{self.product.name} ({self.quantity} шт.)"
+
+    @property
+    def total_price(self):
+        return self.product.price * self.quantity

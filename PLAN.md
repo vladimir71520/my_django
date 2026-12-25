@@ -343,6 +343,58 @@ python -m pip freeze > requirements.txt
 
 В requirements.txt должны быть: Django, Pillow, psycopg/psycopg-binary, python-dotenv.
 
+markdown
+
+## Этап 8. Наполнение данными
+
+### Шаг 33. Категории
+```bash
+python seed_categories.py
+
+Ожидаемо: 6 строк «Создана ...». Идемпотентно (get_or_create по slug).
+Категории: drinks, ready-food, ice-cream, fruits, vegetables, bakery.
+Шаг 34. Продукты
+
+products.json (60 товаров, category — id 1..6) + seed_products.py:
+bash
+
+python seed_products.py
+
+Ожидаемо: 60 строк «Создан ...», «Итого создано: 60 из 60».
+Маппинг id → slug — в CATEGORY_MAP. Всем товарам ставится единый IMAGE_URL (image — URLField).
+Шаг 35. Фото категорий
+
+Распаковать Архив.zip в media/categories/, переименовать по slug'ам (drinks.png, ...), загрузить через админку (Category → Image).
+Django сохраняет копии с суффиксом (drinks_gwpQlxt.png) — это норма; оригиналы без суффикса не используются.
+Шаг 36. Проверка
+bash
+
+python manage.py shell -c "
+from product.models import Category, Product
+print('Категорий:', Category.objects.count())
+print('Продуктов:', Product.objects.count())
+print('Без категории:', Product.objects.filter(category__isnull=True).count())
+"
+
+Ожидаемо: 6, 60, 0.
+Шаг 37. Git
+
+media/ не в .gitignore — фото коммитятся.
+Игнорируются: .venv/, __pycache__/, *.pyc, *.sqlite3, .env, *.log.
+Коммитятся: products.json, seed_categories.py, seed_products.py.
+bash
+
+git add -A
+git commit -m "Add category images, seed scripts, products.json"
+git push
+
+
+Заметки по окружению
+
+    start_pg.sh — исполняемый (chmod +x один раз). После каждой перезагрузки — запускать вручную (./start_pg.sh): systemd в antiX нет.
+
+    products.json — в корне рядом с manage.py; скрипты запускать из корня с активированным .venv.
+
 
 Шпаргалка после перезагрузки
 bash
