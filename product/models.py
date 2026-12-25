@@ -1,3 +1,4 @@
+import uuid
 from decimal import Decimal
 
 from django.conf import settings
@@ -111,3 +112,39 @@ class CartItem(models.Model):
     @property
     def total_price(self):
         return self.product.price * self.quantity
+
+
+class BankAccount(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, 
+        on_delete=models.CASCADE, 
+        related_name="bank_account",
+        verbose_name="Пользователь"
+        )
+    account_number = models.CharField(max_length=20, unique=True, editable=False)
+    balance = models.DecimalField(
+        "Баланс",
+        max_digits=12, 
+        decimal_places=2, 
+        default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
+    )
+
+    class Meta:
+        verbose_name = "Банковский счёт"
+        verbose_name_plural = "Банковские счета"
+        ordering = ("user__username",)
+
+    def save(self, *args, **kwargs):
+        if not self.account_number:
+            self.account_number = self.generate_account_number()
+        super().save(*args, **kwargs)
+    
+    def generate_account_number(self):
+        while True:
+            number = str(uuid.uuid4().int)[:16]
+            if not BankAccount.objects.filter(account_number=number).exists():
+                return number
+
+    def __str__(self) -> str:
+        return f"{self.user.username} - {self.account_number} ({self.balance} ₽)"
